@@ -1,26 +1,165 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f7f2;
+  --foreground: #101116;
+
+  --ink: #101116;
+  --ink-soft: #34363d;
+
+  --lime: #c7ff4d;
+  --lime-dark: #9dcc22;
+
+  --violet: #7657ff;
+  --violet-soft: #eeeaff;
+
+  --surface: #ffffff;
+  --surface-soft: #f0f0eb;
+
+  --border: #deded6;
+  --muted: #73757d;
+
+  --success: #2e8b57;
+  --danger: #d94b4b;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+/* ---------- Utility Classes ---------- */
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.container-evidence {
+  width: min(1180px, calc(100% - 32px));
+  margin-inline: auto;
+}
+
+/* ---------- Premium Card ---------- */
+
+.evidence-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.evidence-card:hover {
+  transform: translateY(-3px);
+  border-color: #c8c8bf;
+  box-shadow: 0 18px 45px rgba(16, 17, 22, 0.08);
+}
+
+/* ---------- Evidence Highlight ---------- */
+
+.evidence-highlight {
+  background: var(--lime);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 2px 7px;
+}
+
+/* ---------- AI Gradient ---------- */
+
+.ai-gradient {
+  background:
+    radial-gradient(
+      circle at 20% 20%,
+      rgba(118, 87, 255, 0.25),
+      transparent 35%
+    ),
+    radial-gradient(
+      circle at 80% 70%,
+      rgba(199, 255, 77, 0.18),
+      transparent 35%
+    ),
+    #101116;
+}
+
+/* ---------- Subtle Grid ---------- */
+
+.evidence-grid {
+  background-image:
+    linear-gradient(rgba(16, 17, 22, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16, 17, 22, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ---------- Animations ---------- */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 600ms ease-out both;
+}
+
+@keyframes pulseEvidence {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(199, 255, 77, 0.25);
+  }
+
+  50% {
+    box-shadow: 0 0 0 10px rgba(199, 255, 77, 0);
+  }
+}
+
+.pulse-evidence {
+  animation: pulseEvidence 2.2s infinite;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 640px) {
+  .container-evidence {
+    width: min(100% - 24px, 1180px);
+  }
+
+  .evidence-card {
+    border-radius: 16px;
+  }
 }
