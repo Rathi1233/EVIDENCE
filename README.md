@@ -752,7 +752,7 @@ Potential extensions:
 10. Personalized learning and career recommendations.
 
 ---
-## 32. System Design Principles
+## 30. System Design Principles
 
 EVIDENCE follows several practical system design principles:
 
