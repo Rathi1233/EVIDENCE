@@ -752,8 +752,35 @@ Potential extensions:
 10. Personalized learning and career recommendations.
 
 ---
+## 32. System Design Principles
 
-## 30. Project Credits
+EVIDENCE follows several practical system design principles:
+
+### 1. Role-Based Access Control
+The platform separates candidate and company workflows using authenticated user roles. Candidates and recruiters receive different dashboards, actions, and data access.
+
+### 2. Authentication and Authorization
+Supabase Authentication is used for user identity, while authorization is enforced through application-level role checks and PostgreSQL Row Level Security policies.
+
+### 3. Separation of Concerns
+The frontend handles presentation and user interaction, Supabase handles persistent application data and authentication, and Next.js API routes handle server-side AI integration.
+
+### 4. Persistent Application State
+Important business states such as application status, evaluation status, candidate selection, and notifications are stored in the database rather than relying only on client-side state.
+
+### 5. Database-Level Security
+Row Level Security ensures that users can access or modify only the records they are authorized to access. For example, a company can manage applications associated with its own jobs.
+
+### 6. External Service Integration
+The AI evaluation layer is separated from the user interface and communicates with the Gemini API through a backend API route.
+
+### 7. Event-Driven Workflow
+A recruiter selection triggers a sequence of persistent state changes: the application status becomes `selected`, a notification is generated, and the candidate can view the resulting update.
+
+### 8. Modular Feature Architecture
+Candidate profiles, jobs, applications, evidence, community, networking, and notifications are implemented as separate feature areas, allowing the platform to be extended independently.
+
+## 31. Project Credits
 
 Project:EVIDENCE — Hire with Evidence
 
