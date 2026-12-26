@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/supabase-server";
 
 type RequestBody = {
   question: string;
+  jobId: number;
   job: {
     title: string;
     description: string;
@@ -28,27 +30,67 @@ export async function POST(
   request: Request
 ) {
   try {
-    const body =
-      (await request.json()) as RequestBody;
-
-    // ======================================================
-    // VALIDATE REQUEST
-    // ======================================================
+    const body = (await request.json()) as Partial<RequestBody>;
 
     if (
-      !body.question?.trim() ||
-      !body.job ||
-      !body.profile
+      typeof body.question !== "string" ||
+      !body.question.trim() ||
+      !Number.isSafeInteger(body.jobId) ||
+      Number(body.jobId) <= 0
     ) {
       return NextResponse.json(
-        {
-          success: false,
-          error:
-            "Question, job and profile are required.",
-        },
+        { success: false, error: "A question and valid jobId are required." },
         { status: 400 }
       );
     }
+
+    const {
+      supabase,
+      user,
+      error: authError,
+    } = await getAuthenticatedUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, role, full_name, target_role, skills, location, summary, years_experience, projects, experience, education")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile || profile.role !== "candidate") {
+      return NextResponse.json(
+        { success: false, error: "Only authenticated candidates can use the job assistant." },
+        { status: 403 }
+      );
+    }
+
+    const { data: job, error: jobError } = await supabase
+      .from("jobs")
+      .select("id, title, description, location, work_type, experience, skills, salary, status")
+      .eq("id", body.jobId)
+      .eq("status", "active")
+      .single();
+
+    if (jobError || !job) {
+      return NextResponse.json(
+        { success: false, error: "This job is unavailable." },
+        { status: 404 }
+      );
+    }
+
+    // The prompt uses database-owned profile/job data. Client-supplied
+    // profile and job objects are deliberately ignored.
+    const trustedBody = {
+      question: body.question.trim(),
+      job,
+      profile,
+    };
 
     // ======================================================
     // GEMINI API KEY
@@ -93,7 +135,7 @@ Be practical, specific, and personalized.
 CANDIDATE PROFILE
 
 Name:
-${body.profile.full_name || "Not provided"}
+${trustedBody.profile.full_name || "Not provided"}
 
 Target role:
 ${body.profile.target_role || "Not provided"}
@@ -138,7 +180,7 @@ ${JSON.stringify(
 JOB
 
 Title:
-${body.job.title}
+${trustedBody.job.title}
 
 Location:
 ${body.job.location || "Not provided"}
@@ -164,7 +206,7 @@ ${body.job.description}
 
 CANDIDATE QUESTION
 
-${body.question.trim()}
+${trustedBody.question}
 
 
 INSTRUCTIONS
