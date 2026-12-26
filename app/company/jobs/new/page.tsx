@@ -182,7 +182,9 @@ export default function NewJobPage() {
           job_id: newJob.id,
           question_number: index + 1,
           question: item.question.trim(),
-          rubric: item.rubric.trim(),
+          // The database and evaluation API use expected_answer.
+          // The form's rubric field is the company's expected-answer guidance.
+          expected_answer: item.rubric.trim(),
         })
       );
 

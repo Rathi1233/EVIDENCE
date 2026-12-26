@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/supabase-server";
 
 const MODEL = "gemini-3.6-flash";
 
@@ -74,6 +75,32 @@ const evaluationSchema = {
 
 export async function POST(request: Request) {
   try {
+    const {
+      supabase,
+      user,
+      error: authError,
+    } = await getAuthenticatedUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile || profile.role !== "candidate") {
+      return NextResponse.json(
+        { error: "Only candidate accounts can request an assessment evaluation." },
+        { status: 403 }
+      );
+    }
+
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {

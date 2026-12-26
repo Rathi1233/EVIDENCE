@@ -449,8 +449,8 @@ export default function CandidateJobDetailsPage() {
                 "application/json",
             },
             body: JSON.stringify({
-              question:
-                question.trim(),
+              question: question.trim(),
+              jobId: job.id,
               job: {
                 title: job.title,
                 description:

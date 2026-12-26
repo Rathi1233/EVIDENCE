@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthenticatedUser } from "@/lib/supabase-server";
 
 const MODEL = "gemini-3.6-flash";
 
@@ -37,12 +38,35 @@ function getServerSupabase() {
 
 export async function POST(request: Request) {
   try {
-    // ------------------------------------------------
-    // 1. SERVER CLIENT
-    // ------------------------------------------------
+    const {
+      supabase: userSupabase,
+      user,
+      error: authError,
+    } = await getAuthenticatedUser();
 
-    const supabase =
-      getServerSupabase();
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "You must be signed in to evaluate an application." },
+        { status: 401 }
+      );
+    }
+
+    const { data: profile, error: profileError } = await userSupabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile || profile.role !== "candidate") {
+      return NextResponse.json(
+        { error: "Only candidate accounts can trigger their own assessment evaluation." },
+        { status: 403 }
+      );
+    }
+
+    // Use the service role only after authentication. The key remains
+    // server-side and is never sent to the browser.
+    const supabase = getServerSupabase();
 
     const geminiKey =
       process.env.GEMINI_API_KEY;
@@ -68,16 +92,11 @@ export async function POST(request: Request) {
     const body =
       await request.json();
 
-    const applicationId = Number(
-      body.applicationId
-    );
+    const applicationId = Number(body?.applicationId);
 
-    if (!applicationId) {
+    if (!Number.isSafeInteger(applicationId) || applicationId <= 0) {
       return NextResponse.json(
-        {
-          error:
-            "applicationId is required.",
-        },
+        { error: "A valid applicationId is required." },
         { status: 400 }
       );
     }
@@ -119,6 +138,48 @@ export async function POST(request: Request) {
             `Application ${applicationId} was not found.`,
         },
         { status: 404 }
+      );
+    }
+
+    // Verify that this session belongs to the candidate on the application
+    // or to the company that owns the job.
+    const { data: job, error: jobError } = await supabase
+      .from("jobs")
+      .select("id, company_id")
+      .eq("id", application.job_id)
+      .single();
+
+    if (jobError || !job) {
+      console.error("Application job lookup failed:", jobError);
+      return NextResponse.json(
+        { error: "The job for this application could not be found." },
+        { status: 404 }
+      );
+    }
+
+    const isApplicationCandidate =
+      profile.role === "candidate" && application.candidate_id === user.id;
+    const isOwningCompany =
+      profile.role === "company" && job.company_id === user.id;
+
+    if (!isApplicationCandidate && !isOwningCompany) {
+      return NextResponse.json(
+        { error: "You are not authorised to evaluate this application." },
+        { status: 403 }
+      );
+    }
+
+    if (application.status === "evaluated") {
+      return NextResponse.json(
+        { error: "This application has already been evaluated." },
+        { status: 409 }
+      );
+    }
+
+    if (application.status !== "assessment") {
+      return NextResponse.json(
+        { error: "The candidate must submit the assessment before evaluation." },
+        { status: 409 }
       );
     }
 
@@ -219,9 +280,17 @@ export async function POST(request: Request) {
       );
     }
 
+    const uniqueAnsweredQuestionIds = new Set(
+      (answers || []).map((answer) => answer.question_id)
+    );
+
     if (
       !answers ||
-      answers.length !== 3
+      answers.length !== 3 ||
+      uniqueAnsweredQuestionIds.size !== 3 ||
+      questions.some((question) =>
+        !uniqueAnsweredQuestionIds.has(question.id)
+      )
     ) {
       return NextResponse.json(
         {
@@ -350,17 +419,33 @@ Return ONLY JSON with:
         );
       }
 
-      const score = Number(
-        evaluation.overall_score
-      );
+      const score = Number(evaluation?.overall_score);
+      const validStrengths = ["weak", "moderate", "strong", "excellent"];
 
       if (
-        Number.isNaN(score) ||
+        !Number.isFinite(score) ||
         score < 0 ||
-        score > 10
+        score > 10 ||
+        !validStrengths.includes(evaluation?.evidence_strength) ||
+        typeof evaluation?.explanation !== "string" ||
+        !evaluation.explanation.trim() ||
+        !Array.isArray(evaluation?.strengths) ||
+        !evaluation.strengths.every((item: unknown) => typeof item === "string") ||
+        !Array.isArray(evaluation?.gaps) ||
+        !evaluation.gaps.every((item: unknown) => typeof item === "string") ||
+        !Array.isArray(evaluation?.criteria) ||
+        !evaluation.criteria.every((item: any) =>
+          item &&
+          typeof item.criterion === "string" &&
+          item.criterion.trim() &&
+          typeof item.reason === "string" &&
+          Number.isFinite(Number(item.score)) &&
+          Number(item.score) >= 0 &&
+          Number(item.score) <= 10
+        )
       ) {
         throw new Error(
-          `Invalid score for question ${question.question_number}.`
+          `Gemini returned an invalid evaluation structure for question ${question.question_number}.`
         );
       }
 

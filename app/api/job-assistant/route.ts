@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/supabase-server";
 
 type RequestBody = {
   question: string;
+  jobId: number;
   job: {
     title: string;
     description: string;
@@ -28,27 +30,70 @@ export async function POST(
   request: Request
 ) {
   try {
-    const body =
-      (await request.json()) as RequestBody;
+    const body = (await request.json()) as Partial<RequestBody>;
 
-    // ======================================================
-    // VALIDATE REQUEST
-    // ======================================================
+    const jobId = Number(body.jobId);
 
     if (
-      !body.question?.trim() ||
-      !body.job ||
-      !body.profile
+      typeof body.question !== "string" ||
+      !body.question.trim() ||
+      body.question.length > 2000 ||
+      !Number.isSafeInteger(jobId) ||
+      jobId <= 0
     ) {
       return NextResponse.json(
-        {
-          success: false,
-          error:
-            "Question, job and profile are required.",
-        },
+        { success: false, error: "A question and valid jobId are required." },
         { status: 400 }
       );
     }
+
+    const {
+      supabase,
+      user,
+      error: authError,
+    } = await getAuthenticatedUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, role, full_name, target_role, skills, location, summary, years_experience, projects, experience, education")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile || profile.role !== "candidate") {
+      return NextResponse.json(
+        { success: false, error: "Only authenticated candidates can use the job assistant." },
+        { status: 403 }
+      );
+    }
+
+    const { data: job, error: jobError } = await supabase
+      .from("jobs")
+      .select("id, title, description, location, work_type, experience, skills, salary, status")
+      .eq("id", jobId)
+      .eq("status", "active")
+      .single();
+
+    if (jobError || !job) {
+      return NextResponse.json(
+        { success: false, error: "This job is unavailable." },
+        { status: 404 }
+      );
+    }
+
+    // The prompt uses database-owned profile/job data. Client-supplied
+    // profile and job objects are deliberately ignored.
+    const trustedBody = {
+      question: body.question.trim(),
+      job,
+      profile,
+    };
 
     // ======================================================
     // GEMINI API KEY
@@ -93,43 +138,43 @@ Be practical, specific, and personalized.
 CANDIDATE PROFILE
 
 Name:
-${body.profile.full_name || "Not provided"}
+${trustedBody.profile.full_name || "Not provided"}
 
 Target role:
-${body.profile.target_role || "Not provided"}
+${trustedBody.profile.target_role || "Not provided"}
 
 Location:
-${body.profile.location || "Not provided"}
+${trustedBody.profile.location || "Not provided"}
 
 Experience:
-${body.profile.years_experience || "Not provided"}
+${trustedBody.profile.years_experience || "Not provided"}
 
 Skills:
 ${
-  (body.profile.skills || []).join(", ") ||
+  (trustedBody.profile.skills || []).join(", ") ||
   "Not provided"
 }
 
 Professional summary:
-${body.profile.summary || "Not provided"}
+${trustedBody.profile.summary || "Not provided"}
 
 Experience:
 ${JSON.stringify(
-  body.profile.experience || [],
+  trustedBody.profile.experience || [],
   null,
   2
 )}
 
 Projects:
 ${JSON.stringify(
-  body.profile.projects || [],
+  trustedBody.profile.projects || [],
   null,
   2
 )}
 
 Education:
 ${JSON.stringify(
-  body.profile.education || [],
+  trustedBody.profile.education || [],
   null,
   2
 )}
@@ -138,33 +183,33 @@ ${JSON.stringify(
 JOB
 
 Title:
-${body.job.title}
+${trustedBody.job.title}
 
 Location:
-${body.job.location || "Not provided"}
+${trustedBody.job.location || "Not provided"}
 
 Work type:
-${body.job.work_type || "Not provided"}
+${trustedBody.job.work_type || "Not provided"}
 
 Experience required:
-${body.job.experience || "Not provided"}
+${trustedBody.job.experience || "Not provided"}
 
 Salary:
-${body.job.salary || "Not provided"}
+${trustedBody.job.salary || "Not provided"}
 
 Required skills:
 ${
-  (body.job.skills || []).join(", ") ||
+  (trustedBody.job.skills || []).join(", ") ||
   "Not specifically listed"
 }
 
 Description:
-${body.job.description}
+${trustedBody.job.description}
 
 
 CANDIDATE QUESTION
 
-${body.question.trim()}
+${trustedBody.question}
 
 
 INSTRUCTIONS
