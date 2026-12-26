@@ -103,7 +103,7 @@ export default function CommunityPage() {
           data: profilesData,
           error: profilesError,
         } = await supabase
-          .from("profiles")
+          .from("public_profiles")
           .select("id, full_name, role")
           .in("id", authorIds);
 
