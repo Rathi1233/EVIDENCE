@@ -32,11 +32,14 @@ export async function POST(
   try {
     const body = (await request.json()) as Partial<RequestBody>;
 
+    const jobId = Number(body.jobId);
+
     if (
       typeof body.question !== "string" ||
       !body.question.trim() ||
-      !Number.isSafeInteger(body.jobId) ||
-      Number(body.jobId) <= 0
+      body.question.length > 2000 ||
+      !Number.isSafeInteger(jobId) ||
+      jobId <= 0
     ) {
       return NextResponse.json(
         { success: false, error: "A question and valid jobId are required." },
@@ -73,7 +76,7 @@ export async function POST(
     const { data: job, error: jobError } = await supabase
       .from("jobs")
       .select("id, title, description, location, work_type, experience, skills, salary, status")
-      .eq("id", body.jobId)
+      .eq("id", jobId)
       .eq("status", "active")
       .single();
 
