@@ -75,12 +75,29 @@ const evaluationSchema = {
 
 export async function POST(request: Request) {
   try {
-    const { user, error: authError } = await getAuthenticatedUser();
+    const {
+      supabase,
+      user,
+      error: authError,
+    } = await getAuthenticatedUser();
 
     if (authError || !user) {
       return NextResponse.json(
         { error: "Authentication required." },
         { status: 401 }
+      );
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile || profile.role !== "candidate") {
+      return NextResponse.json(
+        { error: "Only candidate accounts can request an assessment evaluation." },
+        { status: 403 }
       );
     }
 
