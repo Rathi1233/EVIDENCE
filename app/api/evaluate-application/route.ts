@@ -57,9 +57,9 @@ export async function POST(request: Request) {
       .eq("id", user.id)
       .single();
 
-    if (profileError || !profile || !["candidate", "company"].includes(profile.role)) {
+    if (profileError || !profile || profile.role !== "candidate") {
       return NextResponse.json(
-        { error: "Your account is not authorised to evaluate applications." },
+        { error: "Only candidate accounts can trigger their own assessment evaluation." },
         { status: 403 }
       );
     }
@@ -419,17 +419,33 @@ Return ONLY JSON with:
         );
       }
 
-      const score = Number(
-        evaluation.overall_score
-      );
+      const score = Number(evaluation?.overall_score);
+      const validStrengths = ["weak", "moderate", "strong", "excellent"];
 
       if (
-        Number.isNaN(score) ||
+        !Number.isFinite(score) ||
         score < 0 ||
-        score > 10
+        score > 10 ||
+        !validStrengths.includes(evaluation?.evidence_strength) ||
+        typeof evaluation?.explanation !== "string" ||
+        !evaluation.explanation.trim() ||
+        !Array.isArray(evaluation?.strengths) ||
+        !evaluation.strengths.every((item: unknown) => typeof item === "string") ||
+        !Array.isArray(evaluation?.gaps) ||
+        !evaluation.gaps.every((item: unknown) => typeof item === "string") ||
+        !Array.isArray(evaluation?.criteria) ||
+        !evaluation.criteria.every((item: any) =>
+          item &&
+          typeof item.criterion === "string" &&
+          item.criterion.trim() &&
+          typeof item.reason === "string" &&
+          Number.isFinite(Number(item.score)) &&
+          Number(item.score) >= 0 &&
+          Number(item.score) <= 10
+        )
       ) {
         throw new Error(
-          `Invalid score for question ${question.question_number}.`
+          `Gemini returned an invalid evaluation structure for question ${question.question_number}.`
         );
       }
 
