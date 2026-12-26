@@ -141,20 +141,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (application.status === "evaluated") {
-      return NextResponse.json(
-        { error: "This application has already been evaluated." },
-        { status: 409 }
-      );
-    }
-
-    if (application.status !== "assessment") {
-      return NextResponse.json(
-        { error: "The candidate must submit the assessment before evaluation." },
-        { status: 409 }
-      );
-    }
-
     // Verify that this session belongs to the candidate on the application
     // or to the company that owns the job.
     const { data: job, error: jobError } = await supabase
@@ -180,6 +166,20 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "You are not authorised to evaluate this application." },
         { status: 403 }
+      );
+    }
+
+    if (application.status === "evaluated") {
+      return NextResponse.json(
+        { error: "This application has already been evaluated." },
+        { status: 409 }
+      );
+    }
+
+    if (application.status !== "assessment") {
+      return NextResponse.json(
+        { error: "The candidate must submit the assessment before evaluation." },
+        { status: 409 }
       );
     }
 
