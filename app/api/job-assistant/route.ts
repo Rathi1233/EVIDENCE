@@ -138,40 +138,40 @@ Name:
 ${trustedBody.profile.full_name || "Not provided"}
 
 Target role:
-${body.profile.target_role || "Not provided"}
+${trustedBody.profile.target_role || "Not provided"}
 
 Location:
-${body.profile.location || "Not provided"}
+${trustedBody.profile.location || "Not provided"}
 
 Experience:
-${body.profile.years_experience || "Not provided"}
+${trustedBody.profile.years_experience || "Not provided"}
 
 Skills:
 ${
-  (body.profile.skills || []).join(", ") ||
+  (trustedBody.profile.skills || []).join(", ") ||
   "Not provided"
 }
 
 Professional summary:
-${body.profile.summary || "Not provided"}
+${trustedBody.profile.summary || "Not provided"}
 
 Experience:
 ${JSON.stringify(
-  body.profile.experience || [],
+  trustedBody.profile.experience || [],
   null,
   2
 )}
 
 Projects:
 ${JSON.stringify(
-  body.profile.projects || [],
+  trustedBody.profile.projects || [],
   null,
   2
 )}
 
 Education:
 ${JSON.stringify(
-  body.profile.education || [],
+  trustedBody.profile.education || [],
   null,
   2
 )}
@@ -183,25 +183,25 @@ Title:
 ${trustedBody.job.title}
 
 Location:
-${body.job.location || "Not provided"}
+${trustedBody.job.location || "Not provided"}
 
 Work type:
-${body.job.work_type || "Not provided"}
+${trustedBody.job.work_type || "Not provided"}
 
 Experience required:
-${body.job.experience || "Not provided"}
+${trustedBody.job.experience || "Not provided"}
 
 Salary:
-${body.job.salary || "Not provided"}
+${trustedBody.job.salary || "Not provided"}
 
 Required skills:
 ${
-  (body.job.skills || []).join(", ") ||
+  (trustedBody.job.skills || []).join(", ") ||
   "Not specifically listed"
 }
 
 Description:
-${body.job.description}
+${trustedBody.job.description}
 
 
 CANDIDATE QUESTION
