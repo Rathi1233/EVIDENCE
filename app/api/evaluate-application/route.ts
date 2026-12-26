@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthenticatedUser } from "@/lib/supabase-server";
 
 const MODEL = "gemini-3.6-flash";
 
@@ -37,12 +38,35 @@ function getServerSupabase() {
 
 export async function POST(request: Request) {
   try {
-    // ------------------------------------------------
-    // 1. SERVER CLIENT
-    // ------------------------------------------------
+    const {
+      supabase: userSupabase,
+      user,
+      error: authError,
+    } = await getAuthenticatedUser();
 
-    const supabase =
-      getServerSupabase();
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "You must be signed in to evaluate an application." },
+        { status: 401 }
+      );
+    }
+
+    const { data: profile, error: profileError } = await userSupabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile || !["candidate", "company"].includes(profile.role)) {
+      return NextResponse.json(
+        { error: "Your account is not authorised to evaluate applications." },
+        { status: 403 }
+      );
+    }
+
+    // Use the service role only after authentication. The key remains
+    // server-side and is never sent to the browser.
+    const supabase = getServerSupabase();
 
     const geminiKey =
       process.env.GEMINI_API_KEY;
@@ -68,16 +92,11 @@ export async function POST(request: Request) {
     const body =
       await request.json();
 
-    const applicationId = Number(
-      body.applicationId
-    );
+    const applicationId = Number(body?.applicationId);
 
-    if (!applicationId) {
+    if (!Number.isSafeInteger(applicationId) || applicationId <= 0) {
       return NextResponse.json(
-        {
-          error:
-            "applicationId is required.",
-        },
+        { error: "A valid applicationId is required." },
         { status: 400 }
       );
     }
@@ -119,6 +138,34 @@ export async function POST(request: Request) {
             `Application ${applicationId} was not found.`,
         },
         { status: 404 }
+      );
+    }
+
+    // Verify that this session belongs to the candidate on the application
+    // or to the company that owns the job.
+    const { data: job, error: jobError } = await supabase
+      .from("jobs")
+      .select("id, company_id")
+      .eq("id", application.job_id)
+      .single();
+
+    if (jobError || !job) {
+      console.error("Application job lookup failed:", jobError);
+      return NextResponse.json(
+        { error: "The job for this application could not be found." },
+        { status: 404 }
+      );
+    }
+
+    const isApplicationCandidate =
+      profile.role === "candidate" && application.candidate_id === user.id;
+    const isOwningCompany =
+      profile.role === "company" && job.company_id === user.id;
+
+    if (!isApplicationCandidate && !isOwningCompany) {
+      return NextResponse.json(
+        { error: "You are not authorised to evaluate this application." },
+        { status: 403 }
       );
     }
 
