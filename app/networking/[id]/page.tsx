@@ -161,17 +161,15 @@ export default function PublicNetworkingProfilePage() {
         data: profileData,
         error: profileError,
       } = await supabase
-        .from("profiles")
+        .from("public_profiles")
         .select(
           `
             id,
             full_name,
-            email,
             role,
             target_role,
             skills,
             location,
-            phone,
             headline,
             summary,
             years_experience,
