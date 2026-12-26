@@ -78,7 +78,7 @@ export default function NetworkingPage() {
         data: profileData,
         error: profileError,
       } = await supabase
-        .from("profiles")
+        .from("public_profiles")
         .select(
           "id, full_name, role, target_role, skills, location, headline, summary"
         )
