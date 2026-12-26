@@ -153,7 +153,7 @@ export default function CommunityDiscussionPage() {
         data: profilesData,
         error: profilesError,
       } = await supabase
-        .from("profiles")
+        .from("public_profiles")
         .select(
           "id, full_name, role"
         )
